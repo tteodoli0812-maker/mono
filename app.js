@@ -1,4 +1,5 @@
 const STORAGE_KEY = "mono-budget-state-v3";
+const BACKUP_STORAGE_KEY = "mono-budget-state-backup-v1";
 const OLD_KEYS = ["mono-budget-state-v2", "ddungddang-budget-state-v1"];
 
 function uid() {
@@ -175,7 +176,10 @@ const elements = {
 };
 
 function loadState() {
-  const stored = localStorage.getItem(STORAGE_KEY) ?? OLD_KEYS.map((key) => localStorage.getItem(key)).find(Boolean);
+  const stored =
+    localStorage.getItem(STORAGE_KEY) ??
+    localStorage.getItem(BACKUP_STORAGE_KEY) ??
+    OLD_KEYS.map((key) => localStorage.getItem(key)).find(Boolean);
   if (!stored) return clone(fallbackState);
 
   try {
@@ -198,7 +202,9 @@ function loadState() {
 }
 
 function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  const serialized = JSON.stringify(state);
+  localStorage.setItem(STORAGE_KEY, serialized);
+  localStorage.setItem(BACKUP_STORAGE_KEY, serialized);
 }
 
 function isCharacterEnabled() {
@@ -1141,6 +1147,7 @@ function setTheme(theme) {
 function resetData() {
   if (!confirm("저장된 모든 데이터를 초기화할까요?")) return;
   localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(BACKUP_STORAGE_KEY);
   OLD_KEYS.forEach((key) => localStorage.removeItem(key));
   state = clone(fallbackState);
   resetTransactionForm();
@@ -1417,6 +1424,11 @@ function bindEvents() {
   elements.littlemanButton.addEventListener("pointerup", endLittlemanDrag);
   elements.littlemanButton.addEventListener("pointercancel", endLittlemanDrag);
   window.addEventListener("resize", clampLittlemanToScreen);
+  window.addEventListener("pagehide", saveState);
+  window.addEventListener("beforeunload", saveState);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") saveState();
+  });
 }
 
 function startCharacterChatter() {
